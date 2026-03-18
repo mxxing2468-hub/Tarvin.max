@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Vision Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/ml5@0.12.2/dist/ml5.min.js"></script>
+    <style>
+        :root { --neon-green: #00ff88; --dark-bg: #121212; }
+        body { 
+            font-family: 'Inter', sans-serif; background: var(--dark-bg); 
+            color: white; margin: 0; display: flex; flex-direction: column; align-items: center;
+        }
+        .app-container { width: 100%; max-width: 500px; padding: 20px; box-sizing: border-box; }
+        
+        /* Video Styling */
+        .video-wrapper { 
+            position: relative; width: 100%; border-radius: 20px; 
+            overflow: hidden; border: 2px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        video { width: 100%; display: block; filter: brightness(1.1); }
+
+        /* HUD Overlay */
+        .hud {
+            background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px);
+            margin-top: 20px; padding: 20px; border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1); text-align: center;
+        }
+        #main-result { 
+            font-size: 1.8rem; font-weight: 800; color: var(--neon-green); 
+            text-transform: uppercase; margin: 0;
+        }
+        #status-bar { font-size: 0.7rem; letter-spacing: 2px; color: #888; margin-bottom: 10px; }
+
+        /* Professional Button */
+        .start-btn {
+            background: var(--neon-green); color: black; border: none;
+            padding: 15px 40px; border-radius: 50px; font-weight: bold;
+            margin-top: 20px; cursor: pointer; transition: 0.3s;
+        }
+        .start-btn:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div id="status-bar">SYSTEM INITIALIZING...</div>
+        
+        <div class="video-wrapper">
+            <video id="webcam" autoplay playsinline muted></video>
+        </div>
+
+        <div class="hud">
+            <p id="confidence">0% CONFIDENCE</p>
+            <h1 id="main-result">SCANNING...</h1>
+        </div>
+
+        <button class="start-btn" id="activate">ACTIVATE VOICE</button>
+    </div>
+
+    <script>
+        const video = document.getElementById('webcam');
+        const status = document.getElementById('status-bar');
+        const mainResult = document.getElementById('main-result');
+        const confText = document.getElementById('confidence');
+        const btn = document.getElementById('activate');
+        
+        let classifier;
+        let voiceEnabled = false;
+        let lastSpoken = "";
+
+        btn.onclick = () => {
+            voiceEnabled = true;
+            btn.style.display = "none";
+            status.innerText = "VOICE ENGINE ACTIVE";
+        };
+
+        function speak(text) {
+            if (!voiceEnabled || text === lastSpoken) return;
+            const msg = new SpeechSynthesisUtterance("I see " + text);
+            window.speechSynthesis.speak(msg);
+            lastSpoken = text;
+        }
+
+        async function init() {
+            classifier = await ml5.imageClassifier('MobileNet');
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "environment" }
+            });
+            video.srcObject = stream;
+            status.innerText = "AI VISION ONLINE";
+            loop();
+        }
+
+        function loop() {
+            classifier.classify(video, (err, res) => {
+                if (!err && res.length > 0) {
+                    const name = res[0].label.split(',')[0];
+                    const prob = (res[0].confidence * 100).toFixed(0);
+                    
+                    mainResult.innerText = name;
+                    confText.innerText = prob + "% CONFIDENCE";
+
+                    if (prob > 75) speak(name);
+                }
+                loop();
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
